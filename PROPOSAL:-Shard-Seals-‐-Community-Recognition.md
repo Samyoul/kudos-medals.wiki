@@ -1,4 +1,4 @@
-<img src="https://github.com/user-attachments/assets/59aeb246-a2ff-4d9c-89fb-f2f18425f91c" width="75%" />
+<img src="https://github.com/user-attachments/assets/59aeb246-a2ff-4d9c-89fb-f2f18425f91c" />
 
 # [PROPOSAL] Shard Seals Community Recognition
 
