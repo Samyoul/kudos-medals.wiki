@@ -1,4 +1,6 @@
-<img src="https://github.com/user-attachments/assets/59aeb246-a2ff-4d9c-89fb-f2f18425f91c" />
+# 💎🏅 Shard Seals
+
+![image](https://github.com/user-attachments/assets/f0f89810-48e1-42af-85db-698b0136ef30)
 
 # [PROPOSAL] Shard Seals Community Recognition
 
@@ -12,6 +14,9 @@ Shard Seals embrace a decentralised, collaborative approach to recognition, avoi
 - **Peer-to-Peer Acknowledgment:** Shard Seals are issued by CCs to CCs or minted by CCs based on certified attestations or self-attestations, removing the centralised role of IFT in distribution.
 - **Transparency & Decentralisation:** The program is designed to be autonomous and community-governed, avoiding hierarchical control.
 - **No Monetary Value:** Shard Seals NFTs cannot be bought, sold, or traded.
+
+<img src="https://github.com/user-attachments/assets/eaaabbf0-ea65-4d66-ac4f-eb624a338c48" width="75%" />
+
 
 ## Key Features
 
