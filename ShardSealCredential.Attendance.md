@@ -1,6 +1,6 @@
 This schema proves that a specific participant attended an event and passed a challenge.
 
-✅ Unique Fields in Attendance:
+## ✅ Unique Fields in Attendance:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
