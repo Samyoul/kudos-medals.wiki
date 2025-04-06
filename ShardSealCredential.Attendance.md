@@ -1,3 +1,16 @@
+This schema proves that a specific participant attended an event and passed a challenge.
+
+✅ Unique Fields in Attendance:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `credentialSubject.id` | `string` | ✅ | DID of the attendee |
+| `credentialSubject.event.id` | `string` | ✅ | Link to the related event (DID or URI) |
+| `credentialSubject.event.name` | `string` | ✅ | Event name (redundant but useful for display) |
+| `credentialSubject.challengeResponse` | `string` | ✅ | Hashed or signed answer to the event challenge |
+
+> 🎟️ This credential is bound to a `ShardSealCredential.Event` VC and proves active participation.
+
 ## ShardSealCredential.Attendance JSON Schema
 
 ```json
