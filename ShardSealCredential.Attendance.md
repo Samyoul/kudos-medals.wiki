@@ -1,6 +1,6 @@
 # 📘 ShardSealCredential.Attendance
 
-`ShardSealCredential.Attendance` is a W3C Verifiable Credential that proves an individual attended a specific `ShardSealCredential.Event` and successfully completed a **zero-knowledge challenge**. This credential is **self-issued** and cryptographically bound to the original event VC, using a zk-SNARK that proves knowledge of a shared secret.
+`ShardSealCredential.Attendance` is a [W3C Verifiable Credential](https://www.w3.org/TR/vc-data-model/) that proves an individual attended a specific `ShardSealCredential.Event` and successfully completed a **zero-knowledge challenge**. This credential is **self-issued** and cryptographically bound to the original event VC, using a zk-SNARK that proves knowledge of a shared secret.
 
 ---
 
@@ -18,10 +18,13 @@
 1. An organiser publishes a `ShardSealCredential.Event` VC with a `challengeHash = Poseidon(secret)`.
 2. At the event, attendees receive the `secret` (e.g. via QR or whispered phrase).
 3. Each attendee generates a **zero-knowledge proof** that they know the secret.
-4. This proof is embedded in their own `ShardSealCredential.Attendance` VC.
-5. A verifier checks:
+4. The public signals from the proof are hashed to create a commitment.
+5. The attendee requests a signed timestamp from a trusted oracle that signs `H(commitment || timestamp)`.
+6. This proof + oracle signature is embedded in the `ShardSealCredential.Attendance` VC.
+7. A verifier checks:
    - The `zkProof` is valid
-   - The `publicSignals` match the published `challengeHash`
+   - The `timestampProof` is signed correctly and within the event window
+   - The hash of public signals matches the commitment
 
 ---
 
@@ -32,10 +35,8 @@
 | `credentialSubject.id`     | `string`    | ✅       | The attendee’s DID                                                 |
 | `credentialSubject.event`  | `object`    | ✅       | Event metadata (must include `id` and `name`)                      |
 | `zkProof`                  | `object`    | ✅       | ZK proof that Poseidon(secret) = challengeHash                     |
-
----
-
-> 🧩 This replaces older models based on `challengeResponse`, using a modern ZK setup for better privacy and decentralisation.
+| `timestampProof`           | `object`    | ✅       | Oracle-signed proof of time, bound to zkProof public signals       |
+| `proof`                    | `object`    | ✅       | The standard W3C VC proof field with the holder’s signature        |
 
 ---
 
@@ -48,18 +49,14 @@
   "title": "ShardSealCredential.Attendance",
   "description": "A verifiable credential that proves attendance via zero-knowledge proof of event secret.",
   "allOf": [
-    {
-      "$ref": "https://example.org/schemas/shardseal/base.json"
-    },
+    { "$ref": "https://example.org/schemas/shardseal/base.json" },
     {
       "type": "object",
       "properties": {
         "type": {
           "type": "array",
           "items": { "type": "string" },
-          "contains": {
-            "const": "ShardSealCredential.Attendance"
-          },
+          "contains": { "const": "ShardSealCredential.Attendance" },
           "default": [
             "VerifiableCredential",
             "ShardSealCredential",
@@ -70,21 +67,13 @@
           "type": "object",
           "required": ["id", "event"],
           "properties": {
-            "id": {
-              "type": "string",
-              "format": "uri"
-            },
+            "id": { "type": "string", "format": "uri" },
             "event": {
               "type": "object",
               "required": ["id", "name"],
               "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uri"
-                },
-                "name": {
-                  "type": "string"
-                }
+                "id": { "type": "string", "format": "uri" },
+                "name": { "type": "string" }
               }
             }
           },
@@ -94,43 +83,48 @@
           "type": "object",
           "required": ["type", "circuitId", "publicSignals", "proof"],
           "properties": {
-            "type": {
-              "type": "string",
-              "enum": ["PreimageProof"]
-            },
-            "circuitId": {
-              "type": "string",
-              "description": "The identifier of the circuit used to generate the proof."
-            },
+            "type": { "type": "string", "enum": ["PreimageProof"] },
+            "circuitId": { "type": "string" },
             "publicSignals": {
               "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "items": { "type": "string" }
             },
             "proof": {
               "type": "object",
-              "description": "The zk-SNARK proof object.",
               "properties": {
-                "pi_a": {
-                  "type": "array",
-                  "items": { "type": "string" }
-                },
+                "pi_a": { "type": "array", "items": { "type": "string" } },
                 "pi_b": {
                   "type": "array",
-                  "items": {
-                    "type": "array",
-                    "items": { "type": "string" }
-                  }
+                  "items": { "type": "array", "items": { "type": "string" } }
                 },
-                "pi_c": {
-                  "type": "array",
-                  "items": { "type": "string" }
-                }
+                "pi_c": { "type": "array", "items": { "type": "string" } }
               },
               "required": ["pi_a", "pi_b", "pi_c"],
               "additionalProperties": true
             }
+          },
+          "additionalProperties": true
+        },
+        "timestampProof": {
+          "type": "object",
+          "required": ["commitment", "timestamp", "signature", "oracle"],
+          "properties": {
+            "commitment": { "type": "string" },
+            "timestamp": { "type": "string", "format": "date-time" },
+            "signature": { "type": "string" },
+            "oracle": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        "proof": {
+          "type": "object",
+          "required": ["type", "created", "proofPurpose", "verificationMethod", "jws"],
+          "properties": {
+            "type": { "type": "string" },
+            "created": { "type": "string", "format": "date-time" },
+            "proofPurpose": { "type": "string" },
+            "verificationMethod": { "type": "string" },
+            "jws": { "type": "string" }
           },
           "additionalProperties": true
         }
@@ -140,7 +134,10 @@
 }
 ```
 
-## ✅ Example: ShardSealCredential.Attendance
+---
+
+## ✅ Example Credential
+
 ```json
 {
   "@context": [
@@ -171,6 +168,12 @@
       "pi_b": [["0x3", "0x4"], ["0x5", "0x6"]],
       "pi_c": ["0x7", "0x8"]
     }
+  },
+  "timestampProof": {
+    "commitment": "0x4aa1...",
+    "timestamp": "2025-05-10T08:00:00Z",
+    "signature": "MEUCIQCl8N...",
+    "oracle": "did:web:timestamp.status.im"
   },
   "proof": {
     "type": "Ed25519Signature2020",
