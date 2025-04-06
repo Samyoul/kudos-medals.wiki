@@ -1,3 +1,32 @@
+## ✅ Fields in ShardSealCredential.Base
+
+| Field                      | Required in Schema | W3C Spec | Notes |
+|---------------------------|--------------------|----------|-------|
+|- **Core Verifiable Credential Fields**||||
+| `@context`                | ✅                 | ✅ Required | Must include `"https://www.w3.org/2018/credentials/v1"` |
+| `type`                    | ✅                 | ✅ Required | Should include `"VerifiableCredential"` |
+| `id`                      | ✅                 | ⚠ Recommended | Unique URI; not strictly required but best practice |
+| `issuer`                  | ✅                 | ✅ Required | DID URI or object with `id` and optional `name` |
+| `issuanceDate`            | ✅                 | ✅ Required | ISO 8601 timestamp |
+| `expirationDate`          | ❌                 | ⚠ Optional | Useful for time-bound credentials |
+| `proof`                   | ✅                 | ✅ Required | Cryptographic signature making it verifiable |
+|- **Credential Subject**||||
+| `credentialSubject.id`    | ✅                 | ✅ Required | The DID or URI of the subject being attested to |
+|- **ShardSeal Extension: Display Metadata**||||
+| `display.title`           | ✅ (inside `display`) | ❌ No | Human-readable label for wallet UI |
+| `display.image`           | ✅ (inside `display`) | ❌ No | Badge or visual marker |
+| `display.subtitle`        | ❌                 | ❌ No | Optional subtext for context |
+| `display.description`     | ❌                 | ❌ No | Optional long description for wallet views |
+
+---
+
+🔁 **Legend:**
+
+- ✅ Required — enforced by your schema  
+- ✅ Required — specified by the [W3C VC Data Model v1.1](https://www.w3.org/TR/vc-data-model/)
+- ⚠ Recommended/optional in the W3C spec  
+- ❌ Not specified in the VC spec (custom ShardSeal extensions)
+
 ## ShardSealCredential.Base
 
 ```json
