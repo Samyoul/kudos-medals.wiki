@@ -17,13 +17,11 @@ Kudos can optionally be tagged with a category (such as `Impact`, `Mentor`, `Ste
 
 ### 🧱 Unique Fields in `ShardSealCredential.Kudos`
 
-```markdown
 | Field                         | Type     | Required | Description |
 |------------------------------|----------|----------|-------------|
 | `credentialSubject.id`       | `string` | ✅       | DID of the person being recognised |
 | `credentialSubject.comment`  | `string` | ❌       | Optional message or appreciation text |
-| `credentialSubject.tags`     | `array`  | ❌       | Optional tags from a controlled list (e.g., Impact, Steward, etc.) |
-```
+| `credentialSubject.tags`     | `array`  | ❌       | Optional tags from a controlled list (e.g., Impact, Steward, etc.)
 
 ---
 
