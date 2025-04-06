@@ -56,7 +56,7 @@
 }
 ```
 
-✅ Example: ShardSealCredential.Attendance
+## ✅ Example: ShardSealCredential.Attendance
 ```json
 {
   "@context": [
