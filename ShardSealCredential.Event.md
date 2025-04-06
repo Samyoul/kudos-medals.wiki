@@ -5,99 +5,54 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.org/schemas/shardseal/event.json",
   "title": "ShardSealCredential.Event",
-  "description": "Defines a time-bounded event which may include a challenge for proof of attendance.",
-  "type": "object",
-  "required": ["@context", "type", "issuer", "issuanceDate", "credentialSubject", "id"],
-  "properties": {
-    "@context": {
-      "type": "array",
-      "items": {
-        "anyOf": [
-          { "type": "string" },
-          { "type": "object" }
-        ]
-      },
-      "default": [
-        "https://www.w3.org/2018/credentials/v1",
-        "https://example.org/contexts/shardseal/event-v1"
-      ]
+  "allOf": [
+    {
+      "$ref": "https://example.org/schemas/shardseal/base.json"
     },
-    "type": {
-      "type": "array",
-      "items": { "type": "string" },
-      "default": [
-        "VerifiableCredential",
-        "ShardSealCredential",
-        "ShardSealCredential.Event"
-      ]
-    },
-    "id": {
-      "type": "string",
-      "format": "uri"
-    },
-    "issuer": {
-      "anyOf": [
-        { "type": "string", "format": "uri" },
-        {
-          "type": "object",
-          "required": ["id"],
-          "properties": {
-            "id": { "type": "string", "format": "uri" },
-            "name": { "type": "string" }
-          }
-        }
-      ]
-    },
-    "issuanceDate": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "expirationDate": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "credentialSubject": {
+    {
       "type": "object",
-      "required": ["id", "name", "startDate", "endDate", "challengeHash"],
       "properties": {
-        "id": {
-          "type": "string",
-          "format": "uri"
+        "type": {
+          "default": [
+            "VerifiableCredential",
+            "ShardSealCredential",
+            "ShardSealCredential.Event"
+          ]
         },
-        "name": {
-          "type": "string",
-          "description": "The title or name of the event."
-        },
-        "description": {
-          "type": "string",
-          "description": "A short description of the event."
-        },
-        "startDate": {
-          "type": "string",
-          "format": "date-time",
-          "description": "When the event begins."
-        },
-        "endDate": {
-          "type": "string",
-          "format": "date-time",
-          "description": "When the event ends."
-        },
-        "location": {
-          "type": "string",
-          "description": "Optional location (virtual or physical)."
-        },
-        "challengeHash": {
-          "type": "string",
-          "description": "A hash of the event's attendance challenge."
+        "credentialSubject": {
+          "type": "object",
+          "required": ["id", "name", "startDate", "endDate", "challengeHash"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uri"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "startDate": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "endDate": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "location": {
+              "type": "string"
+            },
+            "challengeHash": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
         }
-      },
-      "additionalProperties": true
-    },
-    "proof": {
-      "type": "object"
+      }
     }
-  },
-  "additionalProperties": true
+  ]
 }
 ```
 
@@ -111,7 +66,7 @@
     "https://www.w3.org/2018/credentials/v1",
     "https://example.org/contexts/shardseal/event-v1"
   ],
-  "id": "urn:uuid:3200cc8b-8364-432b-9a7e-ecad47ae3252",
+  "id": "urn:uuid:e0b24cb2-673d-426b-a0f4-8a6a4f109af6",
   "type": [
     "VerifiableCredential",
     "ShardSealCredential",
@@ -121,22 +76,28 @@
     "id": "did:web:team.status.im",
     "name": "Core Team Coordinator"
   },
-  "issuanceDate": "2025-04-10T09:00:00Z",
+  "issuanceDate": "2025-04-06T09:00:00Z",
   "credentialSubject": {
-    "id": "did:web:team.status.im/events/offsite-croatia-2025",
-    "name": "Team Offsite – Croatia 2025",
-    "description": "A multi-day offsite for team alignment, deep-dive strategy sessions, async reflections, and IRL bonding.",
+    "id": "did:web:team.status.im/events/offsite-2025-split",
+    "name": "Status Team Offsite – Split 2025",
+    "description": "A multi-day team gathering for planning, alignment, and connection.",
     "startDate": "2025-05-06T09:00:00Z",
     "endDate": "2025-05-09T17:00:00Z",
     "location": "Split, Croatia",
-    "challengeHash": "0x38e7a84feff7b3e92841cfcc6a59a32de5ac3928d7d9e63a7357ab1943c6a3c9"
+    "challengeHash": "0x8123fcefa9a4d0cf33c26e0ef31a68b2bcfa3cd9f725eb7194f0c214dff10099"
+  },
+  "display": {
+    "title": "Event: Split Offsite 2025",
+    "subtitle": "May 2025 — Croatia",
+    "description": "Defines the team offsite event. Use this as the source for attendance credentials.",
+    "image": "https://shardseal.org/assets/event-split-2025.png"
   },
   "proof": {
     "type": "Ed25519Signature2020",
-    "created": "2025-04-10T09:00:00Z",
+    "created": "2025-04-06T09:00:00Z",
     "proofPurpose": "assertionMethod",
     "verificationMethod": "did:web:team.status.im#key-1",
-    "jws": "eyJhbGciOiJFZERTQSJ9..uvWXyz789LM..."
+    "jws": "eyJhbGciOiJFZERTQSJ9..b2Q3a4x5z6=="
   }
 }
 ```
