@@ -1,3 +1,20 @@
+## 📘 Description: ShardSealCredential.Attendance
+`ShardSealCredential.Attendance` is a Verifiable Credential that proves an individual attended a specific `ShardSealCredential.Event` and completed a required attendance challenge during the event. It references the original event credential and includes a hashed response to a challenge that was issued by the organiser.
+
+This credential is issued to participants who were physically or virtually present at an event and can demonstrate that they were there by solving a challenge. It is cryptographically bound to the `ShardSealCredential.Event` it references, ensuring that attendance claims are both tamper-resistant and verifiable.
+
+### ✅ Key Uses
+- 🎟️ Proves a DID holder attended a specific even
+- 🧩 Can be used to verify presence without exposing real-world identities
+- 🔗 Establishes a secure link to the anchor ShardSealCredential.Event credential
+- 🔐 The challengeResponse defends against forgery or casual claiming of attendance
+
+### 🧠 How It Works
+- An event credential (ShardSealCredential.Event) is issued with a hidden challengeHash.
+- The event organiser shares the challenge (e.g. a codeword or QR).
+- Participants respond with a signed or hashed proof (challengeResponse).
+- If valid, they receive an Attendance VC issued to their DID.
+
 This schema proves that a specific participant attended an event and passed a challenge.
 
 ## ✅ Unique Fields in Attendance:
