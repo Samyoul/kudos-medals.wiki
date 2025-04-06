@@ -5,15 +5,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.org/schemas/shardseal/base.json",
   "title": "ShardSealCredential",
-  "description": "Base type for all Shard Seal credentials.",
+  "description": "Base schema for Shard Seal VCs. W3C VC 1.1 compliant without evidence.",
   "type": "object",
   "required": [
     "@context",
     "type",
+    "id",
     "issuer",
     "issuanceDate",
     "credentialSubject",
-    "id"
+    "proof"
   ],
   "properties": {
     "@context": {
@@ -24,19 +25,17 @@
           { "type": "object" }
         ]
       },
-      "default": [
-        "https://www.w3.org/2018/credentials/v1",
-        "https://example.org/contexts/shardseal/v1"
-      ]
+      "description": "Include https://www.w3.org/2018/credentials/v1 and proof suite context"
     },
     "type": {
       "type": "array",
       "items": { "type": "string" },
-      "default": ["VerifiableCredential", "ShardSealCredential"]
+      "description": "Should include 'VerifiableCredential' and 'ShardSealCredential'"
     },
     "id": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "description": "Unique identifier for this credential"
     },
     "issuer": {
       "anyOf": [
@@ -49,7 +48,8 @@
             "name": { "type": "string" }
           }
         }
-      ]
+      ],
+      "description": "DID or URI of the issuer"
     },
     "issuanceDate": {
       "type": "string",
@@ -72,31 +72,22 @@
     },
     "display": {
       "type": "object",
-      "description": "Optional wallet rendering metadata.",
+      "description": "Optional rendering info for wallets",
       "properties": {
-        "title": {
-          "type": "string",
-          "description": "Short label shown as the credential name in a wallet or UI."
-        },
-        "subtitle": {
-          "type": "string",
-          "description": "Optional subtitle (e.g. issuing context or category)."
-        },
-        "description": {
-          "type": "string",
-          "description": "Longer explanation of what the credential represents."
-        },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "description": { "type": "string" },
         "image": {
           "type": "string",
-          "format": "uri",
-          "description": "Image or badge URL to show when rendering this credential."
+          "format": "uri"
         }
       },
       "required": ["title", "image"],
       "additionalProperties": true
     },
     "proof": {
-      "type": "object"
+      "type": "object",
+      "description": "Required cryptographic proof (e.g., Ed25519Signature2020)"
     }
   },
   "additionalProperties": true
