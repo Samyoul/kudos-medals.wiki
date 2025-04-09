@@ -38,7 +38,6 @@ This credential can be issued by a release coordinator, lead maintainer, or depl
 
 ## 🧬 Unique Fields
 
-```markdown
 | Field                        | Type       | Required | Description |
 |-----------------------------|------------|----------|-------------|
 | `credentialSubject.id`      | `string`   | ✅       | The DID of the recognised contributor |
@@ -53,7 +52,6 @@ This credential can be issued by a release coordinator, lead maintainer, or depl
 | `proof.merkleProof`         | `array`    | ❌       | Merkle sibling path for inclusion verification |
 | `proof.rootSignature`       | `object`   | ❌       | Signature object over the Merkle root |
 | `proof.jws`                 | `string`   | ❌       | JSON Web Signature if directly signed without a Merkle root |
-```
 
 ---
 
