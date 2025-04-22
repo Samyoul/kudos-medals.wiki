@@ -15,28 +15,45 @@
 
 ## 🧠 How It Works
 
-1. An organiser publishes a `ShardSealCredential.Event` VC with a `challengeHash = Poseidon(secret)`.
-2. At the event, attendees receive the `secret` (e.g. via QR or whispered phrase).
-3. Each attendee generates a **zero-knowledge proof** that they know the secret.
-4. The public signals from the proof are hashed to create a commitment.
-5. The attendee requests a signed timestamp from a trusted oracle that signs `H(commitment || timestamp)`.
-6. This proof + oracle signature is embedded in the `ShardSealCredential.Attendance` VC.
-7. A verifier checks:
-   - The `zkProof` is valid
-   - The `timestampProof` is signed correctly and within the event window
-   - The hash of public signals matches the commitment
+### Zero-Knowledge Proof Flow
+
+1. **Organiser** publishes a `ShardSealCredential.Event` VC with a public field `challengeHash = Poseidon(secret)`.
+2. **Attendee** receives the `secret` at the event (e.g. QR, whisper, handout).
+3. **Attendee** generates a zk-SNARK proof that:
+   - They know a secret `x` such that `Poseidon(x) == challengeHash`
+   - They input their DID `did` and publicly reveal `Poseidon(challengeHash, did)`
+4. The `publicSignals` of the proof include:
+   - The original `challengeHash`
+   - The commitment = Poseidon(challengeHash, did)
+5. A commitment hash of `publicSignals` is computed and submitted to a trusted timestamp oracle.
+6. The oracle issues a **W3C Verifiable Credential** that attests to the timestamped commitment.
+7. The final Attendance VC includes:
+   - The original `zkProof`
+   - A `timestampProof` VC issued by the oracle
+   - A W3C-compliant signature by the attendee
+
+### Verification Flow
+
+1. Verify the `proof` signature is valid and from `credentialSubject.id`
+2. Verify `publicSignals[0]` matches `credentialSubject.event.challengeHash`
+3. Verify `publicSignals[1]` equals Poseidon(`challengeHash`, `credentialSubject.id`)
+4. Verify the `zkProof` using the verification key
+5. Check the embedded `timestampProof` is a valid VC and signed by a known oracle
+6. Ensure the `timestamp` is within a valid event attendance window
 
 ---
 
 ## 🧬 Unique Fields
 
-| Field                       | Type        | Required | Description                                                        |
-|----------------------------|-------------|----------|--------------------------------------------------------------------|
-| `credentialSubject.id`     | `string`    | ✅       | The attendee’s DID                                                 |
-| `credentialSubject.event`  | `object`    | ✅       | Event metadata (must include `id` and `name`)                      |
-| `zkProof`                  | `object`    | ✅       | ZK proof that Poseidon(secret) = challengeHash                     |
-| `timestampProof`           | `object`    | ✅       | Oracle-signed proof of time, bound to zkProof public signals       |
-| `proof`                    | `object`    | ✅       | The standard W3C VC proof field with the holder’s signature        |
+| Field                                   | Type     | Required | Description                                                       |
+|----------------------------------------|----------|----------|-------------------------------------------------------------------|
+| `credentialSubject.id`                 | string   | ✅       | The attendee’s DID                                                |
+| `credentialSubject.event.id`           | string   | ✅       | URI of the referenced event (usually a UUID or DID)              |
+| `credentialSubject.event.name`         | string   | ✅       | Human-readable event name                                        |
+| `credentialSubject.event.challengeHash`| string   | ✅       | The Poseidon hash of the event's secret challenge                |
+| `zkProof`                              | object   | ✅       | ZK proof that links the attendee’s DID to the challenge hash     |
+| `timestampProof`                       | object   | ✅       | A VC issued by a timestamp oracle that attests to the zk proof commitment |
+| `proof`                                | object   | ✅       | The standard W3C VC proof field with the holder’s signature      |
 
 ---
 
@@ -70,10 +87,11 @@
             "id": { "type": "string", "format": "uri" },
             "event": {
               "type": "object",
-              "required": ["id", "name"],
+              "required": ["id", "name", "challengeHash"],
               "properties": {
                 "id": { "type": "string", "format": "uri" },
-                "name": { "type": "string" }
+                "name": { "type": "string" },
+                "challengeHash": { "type": "string" }
               }
             }
           },
@@ -107,12 +125,32 @@
         },
         "timestampProof": {
           "type": "object",
-          "required": ["commitment", "timestamp", "signature", "oracle"],
+          "description": "A Verifiable Credential issued by a trusted oracle that timestamps a proof commitment",
+          "required": ["@context", "type", "issuer", "issuanceDate", "credentialSubject", "proof"],
           "properties": {
-            "commitment": { "type": "string" },
-            "timestamp": { "type": "string", "format": "date-time" },
-            "signature": { "type": "string" },
-            "oracle": { "type": "string" }
+            "@context": { "type": "array", "items": { "type": "string" } },
+            "type": { "type": "array", "items": { "type": "string" } },
+            "issuer": { "type": "string" },
+            "issuanceDate": { "type": "string", "format": "date-time" },
+            "credentialSubject": {
+              "type": "object",
+              "required": ["commitment"],
+              "properties": {
+                "commitment": { "type": "string" }
+              }
+            },
+            "proof": {
+              "type": "object",
+              "required": ["type", "created", "proofPurpose", "verificationMethod", "jws"],
+              "properties": {
+                "type": { "type": "string" },
+                "created": { "type": "string", "format": "date-time" },
+                "proofPurpose": { "type": "string" },
+                "verificationMethod": { "type": "string" },
+                "jws": { "type": "string" }
+              },
+              "additionalProperties": true
+            }
           },
           "additionalProperties": true
         },
@@ -156,13 +194,17 @@
     "id": "did:self:0x123456789abcdef",
     "event": {
       "id": "did:web:team.status.im/events/offsite-2025-split",
-      "name": "Status Offsite – Croatia 2025"
+      "name": "Status Offsite – Croatia 2025",
+      "challengeHash": "0xdeadbeefcafebabe..."
     }
   },
   "zkProof": {
     "type": "PreimageProof",
     "circuitId": "poseidon-preimage-v1",
-    "publicSignals": ["0xdeadbeef..."],
+    "publicSignals": [
+      "0xdeadbeefcafebabe...",
+      "0xposeidonHashOf(challengeHash,did)..."
+    ],
     "proof": {
       "pi_a": ["0x1", "0x2"],
       "pi_b": [["0x3", "0x4"], ["0x5", "0x6"]],
@@ -170,10 +212,20 @@
     }
   },
   "timestampProof": {
-    "commitment": "0x4aa1...",
-    "timestamp": "2025-05-10T08:00:00Z",
-    "signature": "MEUCIQCl8N...",
-    "oracle": "did:web:timestamp.status.im"
+    "@context": ["https://www.w3.org/2018/credentials/v1"],
+    "type": ["VerifiableCredential", "TimestampCredential"],
+    "issuer": "did:web:timestamp.status.im",
+    "issuanceDate": "2025-05-10T08:00:00Z",
+    "credentialSubject": {
+      "commitment": "0x4aa1..."
+    },
+    "proof": {
+      "type": "Ed25519Signature2020",
+      "created": "2025-05-10T08:00:01Z",
+      "proofPurpose": "assertionMethod",
+      "verificationMethod": "did:web:timestamp.status.im#key-1",
+      "jws": "eyJhbGciOiJFZERTQSJ9..c2hhcmRzZWFs..A1bC2dE3fG4h"
+    }
   },
   "proof": {
     "type": "Ed25519Signature2020",
