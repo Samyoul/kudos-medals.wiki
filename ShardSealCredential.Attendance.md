@@ -134,9 +134,16 @@
             "issuanceDate": { "type": "string", "format": "date-time" },
             "credentialSubject": {
               "type": "object",
-              "required": ["commitment"],
+              "required": ["anchor", "id"],
               "properties": {
-                "commitment": { "type": "string" }
+                "anchor": {
+                  "type": "string",
+                  "description": "The cryptographic anchor to timestamp, typically a hash of data relevant to the credential's context."
+                },
+                "id": {
+                  "type": "string",
+                  "description": "The DID of the subject who submitted the anchor."
+                }
               }
             },
             "proof": {
