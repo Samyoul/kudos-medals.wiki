@@ -21,39 +21,121 @@
 2. **Attendee** receives the `secret` at the event (e.g. QR, whisper, handout).
 3. **Attendee** generates a zk-SNARK proof that:
    - They know a secret `x` such that `Poseidon(x) == challengeHash`
-   - They input their DID `did` and publicly reveal `Poseidon(challengeHash, did)`
+   - They input their DID `did` and publicly reveal `Poseidon(challengeHash, did, ShardSealCredential.Attendance.id)`
 4. The `publicSignals` of the proof include:
    - The original `challengeHash`
-   - The commitment = Poseidon(challengeHash, did)
-5. A commitment hash of `publicSignals` is computed and submitted to a trusted timestamp oracle.
-6. The oracle issues a **W3C Verifiable Credential** that attests to the timestamped commitment.
+   - The commitment = Poseidon(challengeHash, did, `ShardSealCredential.Attendance.id`)
+5. The attendee submits the commitment hash as the anchor, along with the `ShardSealCredential.Attendance.id`, to a trusted timestamp oracle.
+6. The oracle issues a **W3C Verifiable Credential** (`timestampProof`) that includes:
+   - `credentialSubject.anchor` = Poseidon(`challengeHash, did, `ShardSealCredential.Attendance.id``)
+   - `credentialSubject.id` = `ShardSealCredential.Attendance.id`
+   - A signature by a **known oracle key**
 7. The final Attendance VC includes:
    - The original `zkProof`
-   - A `timestampProof` VC issued by the oracle
+   - The `timestampProof` VC issued by the oracle
    - A W3C-compliant signature by the attendee
 
 ### Verification Flow
 
-1. Verify the `proof` signature is valid and from `credentialSubject.id`
-2. Verify `publicSignals[0]` matches `credentialSubject.event.challengeHash`
-3. Verify `publicSignals[1]` equals Poseidon(`challengeHash`, `credentialSubject.id`)
-4. Verify the `zkProof` using the verification key
-5. Check the embedded `timestampProof` is a valid VC and signed by a known oracle
-6. Ensure the `timestamp` is within a valid event attendance window
+1. Verify the outer Verifiable Credential `proof` is a valid signature from `credentialSubject.id`.
+2. Verify `zkProof.publicSignals[0]` matches `credentialSubject.event.challengeHash` to confirm linkage to the defined event.
+3. Verify `zkProof.publicSignals[1]`, the commitment, equals Poseidon(`credentialSubject.event.challengeHash`, `credentialSubject.id`, ``ShardSealCredential.Attendance.id``).
+4. Verify the `zkProof` using the public verification key for the `poseidon-preimage-v1` circuit.
+5. Verify that `timestampProof` is a valid W3C Verifiable Credential conforming to the VC data model.
+6. Verify that `timestampProof.proof.verificationMethod` matches a known trusted oracle key (e.g. maintained in verifier config).
+7. Verify that `timestampProof.credentialSubject.id` matches the Attendance VC's `credentialSubject.id`.
+8. Verify that `timestampProof.credentialSubject.anchor` equals `zkProof.publicSignals[1]`, which is the Poseidon commitment Poseidon(challengeHash, credentialSubject.id, attendanceId).
+9. Verify that `timestampProof.issuanceDate` falls within the `startDate` and `endDate` window of the referenced Event VC.
 
 ---
 
 ## 🧬 Unique Fields
 
-| Field                                   | Type     | Required | Description                                                       |
-|----------------------------------------|----------|----------|-------------------------------------------------------------------|
-| `credentialSubject.id`                 | string   | ✅       | The attendee’s DID                                                |
-| `credentialSubject.event.id`           | string   | ✅       | URI of the referenced event (usually a UUID or DID)              |
-| `credentialSubject.event.name`         | string   | ✅       | Human-readable event name                                        |
-| `credentialSubject.event.challengeHash`| string   | ✅       | The Poseidon hash of the event's secret challenge                |
-| `zkProof`                              | object   | ✅       | ZK proof that links the attendee’s DID to the challenge hash     |
-| `timestampProof`                       | object   | ✅       | A VC issued by a timestamp oracle that attests to the zk proof commitment |
-| `proof`                                | object   | ✅       | The standard W3C VC proof field with the holder’s signature      |
+(Note: The term `proof` in this specification refers to the standard W3C `proof` object that contains a digital signature.)
+
+| Field                                   | Type     | Required | Description                                                           |
+|-----------------------------------------|----------|----------|-----------------------------------------------------------------------|
+| `credentialSubject.id`                  | string   | ✅        | The attendee’s DID                                                    |
+| `credentialSubject.event.id`            | string   | ✅        | URI of the referenced event (usually a UUID or DID)                   |
+| `credentialSubject.event.name`          | string   | ✅        | Human-readable event name                                             |
+| `credentialSubject.event.challengeHash` | string   | ✅        | The Poseidon hash of the event's secret challenge                     |
+| `zkProof`                               | object   | ✅        | ZK proof that links the attendee’s DID to the challenge hash          |
+| `timestampProof`                        | object   | ✅        | A VC issued by a timestamp oracle that attests to the zk proof anchor |
+| `proof`                                 | object   | ✅        | The standard W3C VC proof field with the holder’s signature           |
+
+---
+
+## 🧪 Circuit Details
+
+This circuit proves knowledge of an event secret and cryptographically binds the proof to both the holder's DID and the specific Attendance VC `id`. This prevents the reuse of proofs across multiple VCs for the same event.
+
+It accepts the following inputs:
+
+- **Public Inputs**:
+  - `challengeHash`: the published event hash `Poseidon(secret)`
+- **Private Inputs**:
+  - `secret`: the event secret revealed in-person
+  - `did`: the prover's decentralised identifier (DID)
+  - `attendanceId`: a UUIDv4 extracted from the VC's `id` field and converted to a field element
+
+The circuit enforces:
+1. `Poseidon(secret) == challengeHash` — proving knowledge of the event secret
+2. `commitment = Poseidon(challengeHash, did, attendanceId)` — binding the proof to both the DID and the unique Attendance VC instance
+
+The `attendanceId` is a UUIDv4 extracted from the VC's `id` field (e.g. `urn:uuid:...`) and converted to a field element (e.g. bigint) before being input into the circuit.
+
+The resulting `commitment` is output as a public signal and serves as the anchor for timestamping and verification.
+
+```circom
+pragma circom 2.0.0;
+
+include "lib/poseidon.circom";
+
+template PoseidonProofOfAttendance() {
+    signal input challengeHash;     // public
+    signal input secret;            // private
+    signal input did;
+    signal input attendanceId;      // private
+    signal output commitment;       // public
+
+    component h1 = Poseidon(1);
+    h1.inputs[0] <== secret;
+    h1.out === challengeHash;
+
+    component h2 = Poseidon(3);
+    h2.inputs[0] <== challengeHash;
+    h2.inputs[1] <== did;
+    h2.inputs[2] <== attendanceId;
+    commitment <== h2.out;
+}
+
+component main = PoseidonProofOfAttendance();
+```
+
+---
+
+## 🔒 Security Considerations
+
+This Verifiable Credential model is fully off-chain and designed for decentralised, privacy-preserving verification. However, it introduces certain risks that implementers should understand:
+
+### Attack Surface and Defences
+
+| Threat                    | Defence                                                                 |
+|---------------------------|--------------------------------------------------------------------------|
+| Replay attacks           | Commitment = Poseidon(challengeHash, DID, attendanceId) binds proof to attendee       |
+| Oracle spoofing          | Verifier must check `verificationMethod` matches known oracle key       |
+| Anchor precomputation | Poseidon(challengeHash, DID, attendanceId) is deterministic but unique per credential              |
+| Credential substitution  | All values are linked by explicit checks across fields and proofs       |
+| Oracle misissuance       | `timestampProof.credentialSubject.id` must equal Attendance VC's subject.id |
+
+### Privacy Implications
+
+The commitment `Poseidon(challengeHash, DID, attendanceId)` is deterministic and publicly verifiable. This means:
+- Anyone with access to the Event VC's `challengeHash` and the holder's DID can compute the expected anchor.
+
+This is intentional — it enables third-party auditability and proof binding without requiring randomised secrets or salted commitments.
+
+The user’s DID is already public in the VC, and no additional per-attendee randomness is introduced.
 
 ---
 
@@ -70,15 +152,25 @@
     {
       "type": "object",
       "properties": {
+        "@context": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "id": {
+          "type": "string",
+          "format": "uri"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "issuanceDate": {
+          "type": "string",
+          "format": "date-time"
+        },
         "type": {
           "type": "array",
           "items": { "type": "string" },
-          "contains": { "const": "ShardSealCredential.Attendance" },
-          "default": [
-            "VerifiableCredential",
-            "ShardSealCredential",
-            "ShardSealCredential.Attendance"
-          ]
+          "contains": { "const": "ShardSealCredential.Attendance" }
         },
         "credentialSubject": {
           "type": "object",
@@ -109,15 +201,18 @@
             },
             "proof": {
               "type": "object",
+              "required": ["pi_a", "pi_b", "pi_c"],
               "properties": {
                 "pi_a": { "type": "array", "items": { "type": "string" } },
                 "pi_b": {
                   "type": "array",
-                  "items": { "type": "array", "items": { "type": "string" } }
+                  "items": [
+                    { "type": "array", "items": { "type": "string" } },
+                    { "type": "array", "items": { "type": "string" } }
+                  ]
                 },
                 "pi_c": { "type": "array", "items": { "type": "string" } }
               },
-              "required": ["pi_a", "pi_b", "pi_c"],
               "additionalProperties": true
             }
           },
@@ -125,25 +220,26 @@
         },
         "timestampProof": {
           "type": "object",
-          "description": "A Verifiable Credential issued by a trusted oracle that timestamps a proof commitment",
           "required": ["@context", "type", "issuer", "issuanceDate", "credentialSubject", "proof"],
           "properties": {
-            "@context": { "type": "array", "items": { "type": "string" } },
-            "type": { "type": "array", "items": { "type": "string" } },
-            "issuer": { "type": "string" },
+            "@context": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "type": {
+              "type": "array",
+              "items": { "type": "string" },
+              "contains": { "const": "TimestampCredential" }
+            },
+            "id": { "type": "string", "format": "uri" },
+            "issuer": { "type": "string", "format": "uri" },
             "issuanceDate": { "type": "string", "format": "date-time" },
             "credentialSubject": {
               "type": "object",
               "required": ["anchor", "id"],
               "properties": {
-                "anchor": {
-                  "type": "string",
-                  "description": "The cryptographic anchor to timestamp, typically a hash of data relevant to the credential's context."
-                },
-                "id": {
-                  "type": "string",
-                  "description": "The DID of the subject who submitted the anchor."
-                }
+                "anchor": { "type": "string" },
+                "id": { "type": "string" }
               }
             },
             "proof": {
@@ -173,7 +269,8 @@
           },
           "additionalProperties": true
         }
-      }
+      },
+      "required": ["type", "credentialSubject", "zkProof", "timestampProof", "proof"]
     }
   ]
 }
@@ -181,7 +278,7 @@
 
 ---
 
-## ✅ Example Credential
+## 📝 Example Credential
 
 ```json
 {
@@ -210,7 +307,7 @@
     "circuitId": "poseidon-preimage-v1",
     "publicSignals": [
       "0xdeadbeefcafebabe...",
-      "0xposeidonHashOf(challengeHash,did)..."
+      "0xposeidonHashOf(challengeHash,did,attendanceId)..."
     ],
     "proof": {
       "pi_a": ["0x1", "0x2"],
@@ -221,10 +318,12 @@
   "timestampProof": {
     "@context": ["https://www.w3.org/2018/credentials/v1"],
     "type": ["VerifiableCredential", "TimestampCredential"],
+    "id": "urn:uuid:e5d16d4f-4cbe-4ec3-a123-bd6f412d8f32",
     "issuer": "did:web:timestamp.status.im",
     "issuanceDate": "2025-05-10T08:00:00Z",
     "credentialSubject": {
-      "commitment": "0x4aa1..."
+      "anchor": "0x4aa1d9c4...",
+      "id": "did:self:0x123456789abcdef"
     },
     "proof": {
       "type": "Ed25519Signature2020",
