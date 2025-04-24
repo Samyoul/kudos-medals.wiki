@@ -27,7 +27,7 @@
    - The commitment = Poseidon(challengeHash, did, `ShardSealCredential.Attendance.id`)
 5. The attendee submits the commitment hash as the anchor, along with the `ShardSealCredential.Attendance.id`, to a trusted timestamp oracle.
 6. The oracle issues a **W3C Verifiable Credential** (`timestampProof`) that includes:
-   - `credentialSubject.anchor` = Poseidon(`challengeHash, did, `ShardSealCredential.Attendance.id``)
+   - `credentialSubject.anchor` = `Poseidon(challengeHash, did, ShardSealCredential.Attendance.id)`
    - `credentialSubject.id` = `ShardSealCredential.Attendance.id`
    - A signature by a **known oracle key**
 7. The final Attendance VC includes:
@@ -39,7 +39,7 @@
 
 1. Verify the outer Verifiable Credential `proof` is a valid signature from `credentialSubject.id`.
 2. Verify `zkProof.publicSignals[0]` matches `credentialSubject.event.challengeHash` to confirm linkage to the defined event.
-3. Verify `zkProof.publicSignals[1]`, the commitment, equals Poseidon(`credentialSubject.event.challengeHash`, `credentialSubject.id`, ``ShardSealCredential.Attendance.id``).
+3. Verify `zkProof.publicSignals[1]`, the commitment, equals Poseidon(`credentialSubject.event.challengeHash`, `credentialSubject.id`, `ShardSealCredential.Attendance.id`).
 4. Verify the `zkProof` using the public verification key for the `poseidon-preimage-v1` circuit.
 5. Verify that `timestampProof` is a valid W3C Verifiable Credential conforming to the VC data model.
 6. Verify that `timestampProof.proof.verificationMethod` matches a known trusted oracle key (e.g. maintained in verifier config).
@@ -94,8 +94,8 @@ include "lib/poseidon.circom";
 template PoseidonProofOfAttendance() {
     signal input challengeHash;     // public
     signal input secret;            // private
-    signal input did;
-    signal input attendanceId;      // private
+    signal input did;               // public
+    signal input attendanceId;      // public
     signal output commitment;       // public
 
     component h1 = Poseidon(1);
@@ -120,20 +120,21 @@ This Verifiable Credential model is fully off-chain and designed for decentralis
 
 ### Attack Surface and Defences
 
-| Threat                    | Defence                                                                 |
-|---------------------------|--------------------------------------------------------------------------|
-| Replay attacks           | Commitment = Poseidon(challengeHash, DID, attendanceId) binds proof to attendee       |
-| Oracle spoofing          | Verifier must check `verificationMethod` matches known oracle key       |
-| Anchor precomputation | Poseidon(challengeHash, DID, attendanceId) is deterministic but unique per credential              |
-| Credential substitution  | All values are linked by explicit checks across fields and proofs       |
-| Oracle misissuance       | `timestampProof.credentialSubject.id` must equal Attendance VC's subject.id |
+| Threat                  | Defence                                                                               |
+|-------------------------|---------------------------------------------------------------------------------------|
+| Replay attacks          | Commitment = Poseidon(challengeHash, DID, attendanceId) binds proof to attendee       |
+| Oracle spoofing         | Verifier must check `verificationMethod` matches known oracle key                     |
+| Anchor precomputation.  | Poseidon(challengeHash, DID, attendanceId) is deterministic but unique per credential |
+| Credential substitution | All values are linked by explicit checks across fields and proofs.                    |
+| Oracle misissuance      | `timestampProof.credentialSubject.id` must equal Attendance VC's subject.id           |
 
 ### Privacy Implications
 
-The commitment `Poseidon(challengeHash, DID, attendanceId)` is deterministic and publicly verifiable. This means:
-- Anyone with access to the Event VC's `challengeHash` and the holder's DID can compute the expected anchor.
+The commitment `Poseidon(challengeHash, DID, ShardSealCredential.Attendance.id)` is deterministic and publicly verifiable. This means:
 
-This is intentional — it enables third-party auditability and proof binding without requiring randomised secrets or salted commitments.
+Anyone with access to the Event VC's `challengeHash`, the holder's DID, and the Attendance VC's `id` can recompute the expected anchor.
+
+This design enables third-party auditability and binding between the ZK proof and a specific credential, without requiring hidden fields or randomness.
 
 The user’s DID is already public in the VC, and no additional per-attendee randomness is introduced.
 
