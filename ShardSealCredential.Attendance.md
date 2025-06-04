@@ -303,6 +303,15 @@ The user’s DID is already public in the VC, and no additional per-attendee ran
       "challengeHash": "0xdeadbeefcafebabe..."
     }
   },
+  "display": {
+    "title": "Shard Seal Credential",
+    "subtitle": "Experimental use",
+    "description": "This credential demonstrates a base-level Shard Seal VC without a specific type.",
+    "media": {
+      "type": "image/png",
+      "url": "ipfs://QmExampleHash123..."
+    }
+  },
   "zkProof": {
     "type": "PreimageProof",
     "circuitId": "poseidon-preimage-v1",
